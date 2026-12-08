@@ -203,7 +203,7 @@ def main():
         if args.command == "build":
             build(source, upstream, args)
     except (OSError, RuntimeError, subprocess.CalledProcessError, tarfile.TarError) as error:
-        parser.exit(1, f"sframes-render: {error}\n")
+        parser.exit(1, f"sframes-engine: {error}\n")
 
 
 if __name__ == "__main__":
