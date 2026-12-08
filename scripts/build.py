@@ -16,6 +16,7 @@ import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[1]
+BROWSER = ROOT / "browser"
 BUILD = ROOT / ".build"
 UPSTREAM = ROOT / "upstream.toml"
 SPARSE_PATTERNS = ROOT / "checkout.ignore"
@@ -63,13 +64,13 @@ def prepare(upstream):
         raise RuntimeError("Expected both patches/ and additions/ to contain source files")
 
     inputs = [UPSTREAM, SPARSE_PATTERNS, Path(__file__).resolve(), *patches, *additions]
-    source = BUILD / f"servo-{checkout_key(inputs)}"
+    source = BROWSER / f"servo-{checkout_key(inputs)}"
     if source.exists():
         verify_source(source, upstream)
         return source
 
-    BUILD.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="prepare-", dir=BUILD) as directory:
+    BROWSER.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="prepare-", dir=BROWSER) as directory:
         staging = Path(directory) / "servo"
         staging.mkdir()
         git(staging, "init", "--quiet")
@@ -110,8 +111,9 @@ def build(source, upstream, args):
     environment = os.environ.copy()
     environment["CARGO_TARGET_DIR"] = str(target)
     if sys.platform == "darwin":
-        environment.setdefault("CC", "/usr/bin/clang")
-        environment.setdefault("CXX", "/usr/bin/clang++")
+        # Use the compiler that matches the macOS SDK's libc++.
+        environment["CC"] = "/usr/bin/clang"
+        environment["CXX"] = "/usr/bin/clang++"
     if args.profile == "dev":
         environment.setdefault("CARGO_PROFILE_DEV_DEBUG", "0")
         environment.setdefault("CARGO_INCREMENTAL", "0")
