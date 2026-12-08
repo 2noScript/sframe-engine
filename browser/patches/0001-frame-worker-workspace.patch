@@ -2,7 +2,7 @@ diff --git a/Cargo.lock b/Cargo.lock
 index 52d07bd..852319c 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -8732,6 +8732,17 @@ dependencies = [
+@@ -8732,6 +8732,19 @@ dependencies = [
   "webrender_api",
  ]
  
@@ -13,6 +13,8 @@ index 52d07bd..852319c 100644
 + "dpi",
 + "image",
 + "rustls",
++ "serde",
++ "serde_json",
 + "servo",
 + "url",
 +]

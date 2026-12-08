@@ -9,9 +9,11 @@ use std::time::{Duration, Instant};
 
 use dpi::PhysicalSize;
 use image::RgbaImage;
+use serde_json::Value;
 use servo::{
     EventLoopWaker, JSValue, LoadStatus, Preferences, RenderingContext, Servo, ServoBuilder,
-    SoftwareRenderingContext, WebView, WebViewBuilder, WebViewDelegate,
+    SoftwareRenderingContext, UserContentManager, UserScript, WebView, WebViewBuilder,
+    WebViewDelegate,
 };
 use url::Url;
 
@@ -59,7 +61,11 @@ pub(crate) struct CaptureSession {
 }
 
 impl CaptureSession {
-    pub(crate) fn load(entry: Url, size: PhysicalSize<u32>) -> Result<Self> {
+    pub(crate) fn load(
+        entry: Url,
+        size: PhysicalSize<u32>,
+        bootstrap: Option<String>,
+    ) -> Result<Self> {
         let context = Rc::new(
             SoftwareRenderingContext::new(size)
                 .map_err(|error| format!("Could not create an offscreen surface: {error:?}"))?,
@@ -79,10 +85,15 @@ impl CaptureSession {
             .build();
         servo.setup_logging();
         let delegate = Rc::new(CaptureDelegate::default());
-        let webview = WebViewBuilder::new(&servo, context)
+        let mut view = WebViewBuilder::new(&servo, context)
             .url(entry)
-            .delegate(delegate.clone())
-            .build();
+            .delegate(delegate.clone());
+        if let Some(bootstrap) = bootstrap {
+            let contents = Rc::new(UserContentManager::new(&servo));
+            contents.add_script(Rc::new(UserScript::new(bootstrap, None)));
+            view = view.user_content_manager(contents);
+        }
+        let webview = view.build();
         let session = Self {
             servo,
             webview,
@@ -107,7 +118,30 @@ impl CaptureSession {
     pub(crate) fn capture(&self, seconds: f64) -> Result<RgbaImage> {
         let deadline = Instant::now() + TIMEOUT;
         self.seek(seconds, deadline)?;
+        self.screenshot(deadline)
+    }
 
+    pub(crate) fn capture_plan(&self, plan: Value) -> Result<RgbaImage> {
+        if !cfg!(feature = "media-gstreamer")
+            && plan
+                .get("media")
+                .and_then(Value::as_array)
+                .is_some_and(|media| !media.is_empty())
+        {
+            return Err(
+                "Build servo-frame-worker with media-gstreamer to capture HTML video".into(),
+            );
+        }
+        let deadline = Instant::now() + TIMEOUT;
+        self.evaluate_promise(&format!("window.__sframe.seek({plan}, 'exact')"), deadline)?;
+        self.screenshot(deadline)
+    }
+
+    pub(crate) fn evaluate_json(&self, expression: &str) -> Result<Value> {
+        self.evaluate_promise(expression, Instant::now() + TIMEOUT)
+    }
+
+    fn screenshot(&self, deadline: Instant) -> Result<RgbaImage> {
         let result = Rc::new(RefCell::new(None));
         let reply = result.clone();
         self.webview.take_screenshot(None, move |frame| {
@@ -120,6 +154,34 @@ impl CaptureSession {
             return Err(format!("Unexpected frame size {:?}", frame.dimensions()).into());
         }
         Ok(frame)
+    }
+
+    fn evaluate_promise(&self, expression: &str, deadline: Instant) -> Result<Value> {
+        self.evaluate(
+            format!(
+                "window.__sframeWorkerReply = null; Promise.resolve().then(() => ({expression})).then(\
+                    value => {{ window.__sframeWorkerReply = JSON.stringify({{ value: value ?? null }}); }},\
+                    error => {{ window.__sframeWorkerReply = JSON.stringify({{ error: String(error) }}); }}\
+                 ); undefined"
+            ),
+            deadline,
+        )?;
+        loop {
+            match self.evaluate("window.__sframeWorkerReply", deadline)? {
+                JSValue::Null => thread::park_timeout(Duration::from_millis(1)),
+                JSValue::String(reply) => {
+                    let reply: Value = serde_json::from_str(&reply)?;
+                    if let Some(error) = reply.get("error").and_then(Value::as_str) {
+                        return Err(error.to_owned().into());
+                    }
+                    return reply
+                        .get("value")
+                        .cloned()
+                        .ok_or_else(|| "Servo returned no evaluation result".into());
+                }
+                result => return Err(format!("Unexpected evaluation reply: {result:?}").into()),
+            }
+        }
     }
 
     fn seek(&self, seconds: f64, deadline: Instant) -> Result<()> {

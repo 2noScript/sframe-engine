@@ -28,6 +28,8 @@ flowchart LR
 
 The worker submits pending layout and canvas updates on demand and paints a ready capture without waiting for the animation refresh timer. Servo still waits for the requested frame, fonts and images before reading pixels. The caller handles audio mixing and video encoding.
 
+The SFrame adapter starts the worker with `--session` and keeps its stdin pipe open. The protocol uses one JSON line per command or response. A `frame` response includes its byte count and is followed by that many raw RGBA bytes. The session accepts `load`, `evaluate`, `capture`, and `close`. The worker exits when the controller disconnects, including during a capture or evaluation. The existing timestamp command continues to write frames to a directory for standalone testing.
+
 ## Build and test
 
 Install Git, uv, rustup and the native build prerequisites. uv runs the build scripts with Python 3.12 or newer. [Servo build prerequisites](https://book.servo.org/building-servo.html)

@@ -1,0 +1,34 @@
+diff --git a/components/script/dom/svg/svgelement.rs b/components/script/dom/svg/svgelement.rs
+index 583bd43..565b68a 100644
+--- a/components/script/dom/svg/svgelement.rs
++++ b/components/script/dom/svg/svgelement.rs
+@@ -113,6 +113,13 @@ impl VirtualMethods for SVGElement {
+                 },
+             }
+         }
++
++        let no_gc = cx.no_gc();
++        for ancestor in self.upcast::<Node>().ancestors_unrooted(no_gc) {
++            if let Some(svg) = ancestor.downcast::<SVGSVGElement>() {
++                svg.invalidate_cached_serialized_subtree_and_rasterization_result(no_gc);
++            }
++        }
+     }
+ 
+     fn attribute_affects_presentational_hints(&self, attr: AttrRef<'_>) -> bool {
+diff --git a/components/script/dom/svg/svgsvgelement.rs b/components/script/dom/svg/svgsvgelement.rs
+index 7a497b5..039c7d2 100644
+--- a/components/script/dom/svg/svgsvgelement.rs
++++ b/components/script/dom/svg/svgsvgelement.rs
+@@ -163,7 +163,10 @@ impl SVGSVGElement {
+         let _ = root_node.AppendChild(cx, &cloned_node);
+     }
+ 
+-    fn invalidate_cached_serialized_subtree_and_rasterization_result(&self, no_gc: &NoGC) {
++    pub(super) fn invalidate_cached_serialized_subtree_and_rasterization_result(
++        &self,
++        no_gc: &NoGC,
++    ) {
+         let owner_window = self.owner_window();
+         owner_window
+             .image_cache()

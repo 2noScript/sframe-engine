@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+mod protocol;
 mod session;
 
 use std::error::Error;
@@ -19,6 +20,15 @@ const USAGE: &str =
     "Usage: servo-frame-worker <entry-url> <width> <height> <new-output-directory> <seconds>...";
 
 fn main() -> Result<()> {
+    rustls::crypto::aws_lc_rs::default_provider()
+        .install_default()
+        .map_err(|_| "A TLS provider was already installed")?;
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--session")) {
+        if std::env::args_os().nth(2).is_some() {
+            return Err("--session does not accept arguments".into());
+        }
+        return protocol::serve();
+    }
     let mut args = std::env::args_os().skip(1);
     let entry = Url::parse(&args.next().ok_or(USAGE)?.to_string_lossy())?;
     let width: u32 = args.next().ok_or(USAGE)?.to_string_lossy().parse()?;
@@ -38,11 +48,7 @@ fn main() -> Result<()> {
         return Err("Frame timestamps must be finite and nonnegative".into());
     }
 
-    rustls::crypto::aws_lc_rs::default_provider()
-        .install_default()
-        .map_err(|_| "A TLS provider was already installed")?;
-
-    let session = CaptureSession::load(entry, PhysicalSize::new(width, height))?;
+    let session = CaptureSession::load(entry, PhysicalSize::new(width, height), None)?;
     fs::create_dir(&destination)?;
     for (index, seconds) in timestamps.into_iter().enumerate() {
         let rgba = session
