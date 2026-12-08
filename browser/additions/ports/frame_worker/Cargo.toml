@@ -14,7 +14,7 @@ media-gstreamer = ["servo/media-gstreamer"]
 dpi = { workspace = true }
 image = { workspace = true }
 rustls = { workspace = true, features = ["aws-lc-rs"] }
-servo = { workspace = true, features = ["aws-lc-rs", "bundled", "harfrust", "js_jit", "webgl"] }
+servo = { workspace = true, features = ["bundled", "js_jit", "webgl"] }
 url = { workspace = true }
 
 [lints]

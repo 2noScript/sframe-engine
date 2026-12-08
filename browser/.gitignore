@@ -1,2 +1,4 @@
-/*
-!/.gitignore
+/servo-*/
+/servo-*.tar.gz
+/download-*/
+/prepare-*/

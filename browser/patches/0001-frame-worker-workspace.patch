@@ -1,8 +1,8 @@
 diff --git a/.github/workflows/linux.yml b/.github/workflows/linux.yml
-index 011a262569..fc027c50e7 100644
+index ed3ecd9..1a3baa6 100644
 --- a/.github/workflows/linux.yml
 +++ b/.github/workflows/linux.yml
-@@ -244,65 +244,3 @@ jobs:
+@@ -254,65 +254,3 @@ jobs:
            files: codecov.json,support/crown/codecov.json
            fail_ci_if_error: true
            flags: unittests
@@ -69,16 +69,16 @@ index 011a262569..fc027c50e7 100644
 -        run: |
 -          ls components/media/examples/examples/*.rs | xargs -I{} basename  {} .rs  | grep -v params_connect | RUST_BACKTRACE=1 GST_DEBUG=3 xargs -I{} cargo run -p servo-media-examples --example {}
 diff --git a/Cargo.lock b/Cargo.lock
-index f611e0fbcc..66aa1e7509 100644
+index 52d07bd..852319c 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -8818,6 +8818,17 @@ dependencies = [
+@@ -8732,6 +8732,17 @@ dependencies = [
   "webrender_api",
  ]
  
 +[[package]]
 +name = "servo-frame-worker"
-+version = "0.9.0"
++version = "0.8.0"
 +dependencies = [
 + "dpi",
 + "image",
@@ -89,14 +89,14 @@ index f611e0fbcc..66aa1e7509 100644
 +
  [[package]]
  name = "servo-geometry"
- version = "0.9.0"
-@@ -9047,14 +9058,6 @@ dependencies = [
+ version = "0.8.0"
+@@ -8955,14 +8966,6 @@ dependencies = [
   "speexdsp-resampler",
  ]
  
 -[[package]]
 -name = "servo-media-auto"
--version = "0.9.0"
+-version = "0.8.0"
 -dependencies = [
 - "servo-media-dummy",
 - "servo-media-gstreamer",
@@ -104,18 +104,18 @@ index f611e0fbcc..66aa1e7509 100644
 -
  [[package]]
  name = "servo-media-derive"
- version = "0.9.0"
-@@ -9079,19 +9082,6 @@ dependencies = [
+ version = "0.8.0"
+@@ -8985,19 +8988,6 @@ dependencies = [
   "servo-media-webrtc",
  ]
  
 -[[package]]
 -name = "servo-media-examples"
--version = "0.9.0"
+-version = "0.8.0"
 -dependencies = [
 - "euclid",
 - "freetype-sys",
-- "rand 0.10.4",
+- "rand 0.10.3",
 - "serde",
 - "servo-media",
 - "servo-media-auto",
@@ -124,9 +124,9 @@ index f611e0fbcc..66aa1e7509 100644
 -
  [[package]]
  name = "servo-media-gstreamer"
- version = "0.9.0"
+ version = "0.8.0"
 diff --git a/Cargo.toml b/Cargo.toml
-index 6ff6111b57..be8feb9c5f 100644
+index f19c294..287e81b 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -1,10 +1,10 @@

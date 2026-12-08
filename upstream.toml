@@ -1,3 +1,0 @@
-url = "https://github.com/servo/servo.git"
-revision = "b6d955627e472c41ae9899f09612ca89a3aa355c"
-rust_toolchain = "1.100.0"

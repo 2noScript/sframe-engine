@@ -7,21 +7,23 @@ import argparse
 import errno
 import hashlib
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import tomllib
+from urllib.request import urlopen
 
 
-ROOT = Path(__file__).resolve().parents[1]
-BROWSER = ROOT / "browser"
+BROWSER = Path(__file__).resolve().parents[1]
+ROOT = BROWSER.parent
 BUILD = ROOT / ".build"
-UPSTREAM = ROOT / "upstream.toml"
-SPARSE_PATTERNS = ROOT / "checkout.ignore"
-ADDITIONS = ROOT / "additions"
-PATCHES = ROOT / "patches"
+UPSTREAM = BROWSER / "upstream.toml"
+SOURCE_EXCLUDES = BROWSER / "source-excludes.txt"
+ADDITIONS = BROWSER / "additions"
+PATCHES = BROWSER / "patches"
 WORKER = "servo-frame-worker"
 
 
@@ -43,11 +45,11 @@ def checkout_key(files):
     return digest.hexdigest()[:20]
 
 
-def verify_source(source, upstream):
+def prepared(source, key):
+    if not source.exists():
+        return False
     recorded_tree = (source / ".git/sframes-render-tree").read_text().strip()
     commands = [
-        (("rev-parse", "HEAD"), upstream["revision"]),
-        (("remote", "get-url", "origin"), upstream["url"]),
         (("write-tree",), recorded_tree),
         (("ls-files", "--others", "--exclude-standard"), ""),
     ]
@@ -55,6 +57,42 @@ def verify_source(source, upstream):
         raise RuntimeError(f"Generated Servo checkout has changed: {source}")
     if git(source, "diff", "--name-only", capture=True).strip():
         raise RuntimeError(f"Generated Servo checkout has unstaged edits: {source}")
+    return (source / ".git/sframes-render-inputs").read_text().strip() == key
+
+
+def verify_archive(archive, expected_sha256):
+    with archive.open("rb") as source:
+        sha256 = hashlib.file_digest(source, "sha256").hexdigest()
+    if sha256 != expected_sha256:
+        raise RuntimeError(f"Servo release archive checksum mismatch: {archive}")
+
+
+def download_archive(upstream):
+    archive = BROWSER / f"servo-{upstream['release']}-src-vendored.tar.gz"
+    if archive.is_file():
+        verify_archive(archive, upstream["archive_sha256"])
+        return archive
+
+    print(f"Downloading Servo {upstream['release']}", flush=True)
+    with tempfile.TemporaryDirectory(prefix="download-", dir=BROWSER) as directory:
+        partial = Path(directory) / archive.name
+        with urlopen(upstream["archive_url"], timeout=60) as response, partial.open("wb") as output:
+            shutil.copyfileobj(response, output, length=1024 * 1024)
+        verify_archive(partial, upstream["archive_sha256"])
+        partial.replace(archive)
+    return archive
+
+
+def extract_archive(archive, staging):
+    excluded = tuple(
+        PurePosixPath(line) for line in SOURCE_EXCLUDES.read_text().splitlines() if line
+    )
+    with tarfile.open(archive, "r:gz") as source:
+        def include(member):
+            path = PurePosixPath(member.name)
+            return all(not path.is_relative_to(directory) for directory in excluded)
+
+        source.extractall(staging, members=filter(include, source), filter="data")
 
 
 def prepare(upstream):
@@ -63,23 +101,25 @@ def prepare(upstream):
     if not patches or not additions:
         raise RuntimeError("Expected both patches/ and additions/ to contain source files")
 
-    inputs = [UPSTREAM, SPARSE_PATTERNS, Path(__file__).resolve(), *patches, *additions]
-    source = BROWSER / f"servo-{checkout_key(inputs)}"
-    if source.exists():
-        verify_source(source, upstream)
+    inputs = [UPSTREAM, SOURCE_EXCLUDES, Path(__file__).resolve(), *patches, *additions]
+    key = checkout_key(inputs)
+    source = BROWSER / f"servo-{upstream['release']}"
+    if prepared(source, key):
         return source
 
-    BROWSER.mkdir(exist_ok=True)
+    archive = download_archive(upstream)
     with tempfile.TemporaryDirectory(prefix="prepare-", dir=BROWSER) as directory:
         staging = Path(directory) / "servo"
         staging.mkdir()
+        print(f"Extracting {archive.name}", flush=True)
+        extract_archive(archive, staging)
+        if not (staging / "Cargo.toml").is_file() or not (staging / "vendor").is_dir():
+            raise RuntimeError(f"Unexpected Servo release archive layout: {archive}")
+
         git(staging, "init", "--quiet")
-        git(staging, "remote", "add", "origin", upstream["url"])
-        git(staging, "config", "remote.origin.promisor", "true")
-        git(staging, "config", "remote.origin.partialclonefilter", "blob:none")
-        git(staging, "fetch", "--no-tags", "--depth=1", "--filter=blob:none", "origin", upstream["revision"])
-        git(staging, "sparse-checkout", "set", "--no-cone", "--stdin", input=SPARSE_PATTERNS.read_text())
-        git(staging, "checkout", "--quiet", "--detach", upstream["revision"])
+        with (staging / ".git/info/exclude").open("a") as exclusions:
+            exclusions.write("\n/vendor/\n")
+        git(staging, "add", "--all")
 
         for path in additions:
             destination = staging / path.relative_to(ADDITIONS)
@@ -96,13 +136,22 @@ def prepare(upstream):
 
         tree = git(staging, "write-tree", capture=True)
         (staging / ".git/sframes-render-tree").write_text(tree)
+        (staging / ".git/sframes-render-inputs").write_text(key + "\n")
+        previous = Path(directory) / "previous"
+        if prepared(source, key):
+            return source
+        if source.exists():
+            source.rename(previous)
         try:
             staging.rename(source)
         except OSError as error:
+            if previous.exists() and not source.exists():
+                previous.rename(source)
             if error.errno not in (errno.EEXIST, errno.ENOTEMPTY):
                 raise
 
-    verify_source(source, upstream)
+    if not prepared(source, key):
+        raise RuntimeError(f"Build inputs changed while preparing {source}")
     return source
 
 
@@ -137,7 +186,7 @@ def build(source, upstream, args):
 def main():
     parser = argparse.ArgumentParser(description="Prepare and build the pinned Servo frame worker.")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("prepare", help="Fetch the upstream revision and apply the patches.")
+    commands.add_parser("prepare", help="Download and extract the Servo release, then apply the patches.")
     build_command = commands.add_parser("build", help="Prepare Servo and compile the frame worker.")
     build_command.add_argument("--jobs", type=int, default=4)
     build_command.add_argument("--profile", choices=("dev", "release", "production-stripped"), default="dev")
@@ -153,7 +202,7 @@ def main():
         print(f"Servo checkout: {source}", flush=True)
         if args.command == "build":
             build(source, upstream, args)
-    except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+    except (OSError, RuntimeError, subprocess.CalledProcessError, tarfile.TarError) as error:
         parser.exit(1, f"sframes-render: {error}\n")
 
 

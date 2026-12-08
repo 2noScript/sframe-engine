@@ -1,0 +1,4 @@
+release = "v0.8.0"
+archive_url = "https://github.com/servo/servo/releases/download/v0.8.0/servo-v0.8.0-src-vendored.tar.gz"
+archive_sha256 = "7aa75f1cc47e0fc44e381c1968fa66a52ea6855f721d2ebc4a394129e21f3e39"
+rust_toolchain = "1.100.0"
