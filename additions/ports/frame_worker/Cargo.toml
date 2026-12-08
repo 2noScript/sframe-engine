@@ -1,0 +1,21 @@
+[package]
+name = "servo-frame-worker"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+media-gstreamer = ["servo/media-gstreamer"]
+
+[dependencies]
+dpi = { workspace = true }
+image = { workspace = true }
+rustls = { workspace = true, features = ["aws-lc-rs"] }
+servo = { workspace = true, features = ["aws-lc-rs", "bundled", "harfrust", "js_jit", "webgl"] }
+url = { workspace = true }
+
+[lints]
+workspace = true
