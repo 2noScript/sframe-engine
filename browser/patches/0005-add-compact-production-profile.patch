@@ -1,0 +1,28 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 6609cbf..30c9141 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -444,6 +444,23 @@ opt-level = "s"
+ inherits = "production"
+ strip = true
+ 
++[profile.production-compact]
++inherits = "production-stripped"
++opt-level = "z"
++
++# Keep the existing optimization level on the frame-rendering path.
++[profile.production-compact.package.servo-layout]
++opt-level = "s"
++
++[profile.production-compact.package.servo-paint]
++opt-level = "s"
++
++[profile.production-compact.package.servo-script]
++opt-level = "s"
++
++[profile.production-compact.package.servo-webgl]
++opt-level = "s"
++
+ [profile.profiling]
+ inherits = "release"
+ debug-assertions = false

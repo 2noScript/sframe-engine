@@ -11,6 +11,7 @@ from functools import partial
 import hashlib
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -74,11 +75,19 @@ def prepare_fixture():
 
 
 def capture(worker, url, output, times):
-    subprocess.run(
+    process = subprocess.run(
         [worker, url, str(WIDTH), str(HEIGHT), output, *(str(time) for time in times)],
-        check=True,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
         timeout=120,
     )
+    if process.returncode != 0:
+        sys.stderr.write(process.stderr)
+        process.check_returncode()
+    if re.search(r"(?m)^thread '.+' (?:\([0-9]+\) )?panicked at ", process.stderr):
+        raise ValueError(f"Worker panicked during capture or shutdown:\n{process.stderr}")
+
     frames = [(output / f"frame-{index:06d}.rgba").read_bytes() for index in range(len(times))]
     if any(len(frame) != WIDTH * HEIGHT * 4 for frame in frames):
         raise ValueError("Worker produced a frame with the wrong RGBA byte count")
@@ -135,7 +144,9 @@ def check(worker, fixture, reference):
         try:
             url = f"http://127.0.0.1:{server.server_port}/index.html"
             output = Path(directory)
-            sequential = capture(worker, url, output / "sequential", (*TIMES, TIMES[0]))
+            times = (*TIMES, TIMES[0])
+            sequential = capture(worker, url, output / "sequential", times)
+            animation_frames = capture(worker, f"{url}?raf", output / "animation-frame", times)
             with ThreadPoolExecutor(max_workers=2) as pool:
                 outside = pool.submit(capture, worker, url, output / "outside", (TIMES[0], TIMES[2]))
                 middle = pool.submit(capture, worker, url, output / "middle", (TIMES[1],))
@@ -147,6 +158,8 @@ def check(worker, fixture, reference):
 
     if sequential[0] != sequential[3]:
         raise ValueError("Seeking back produced different RGBA bytes")
+    if animation_frames != sequential:
+        raise ValueError("Waiting for requestAnimationFrame produced different RGBA bytes")
     if sequential[:3] != [first, second, last]:
         raise ValueError("Independent workers produced different RGBA bytes")
     left, middle, right = (cube_geometry(frame)[1] for frame in sequential[:3])

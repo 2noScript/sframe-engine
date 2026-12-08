@@ -26,6 +26,18 @@ ADDITIONS = BROWSER / "additions"
 PATCHES = BROWSER / "patches"
 WORKER = "servo-frame-worker"
 
+# Servo's storage and HTTP cache use ordinary SQLite tables and indexes.
+SMALLEST_SQLITE_FLAGS = " ".join((
+    "-USQLITE_ENABLE_FTS3",
+    "-USQLITE_ENABLE_FTS3_PARENTHESIS",
+    "-USQLITE_ENABLE_FTS5",
+    "-USQLITE_ENABLE_RTREE",
+    "-USQLITE_ENABLE_DBSTAT_VTAB",
+    "-USQLITE_ENABLE_JSON1",
+    "-DSQLITE_OMIT_JSON",
+    "-DSQLITE_OMIT_LOAD_EXTENSION",
+))
+
 
 def git(source, *args, capture=False, **kwargs):
     return subprocess.run(
@@ -166,6 +178,8 @@ def build(source, upstream, args):
     if args.profile == "dev":
         environment.setdefault("CARGO_PROFILE_DEV_DEBUG", "0")
         environment.setdefault("CARGO_INCREMENTAL", "0")
+    if args.profile == "production-smallest":
+        environment["LIBSQLITE3_FLAGS"] = SMALLEST_SQLITE_FLAGS
 
     command = [
         "cargo", f"+{upstream['rust_toolchain']}", "build", "--locked",
@@ -189,7 +203,11 @@ def main():
     commands.add_parser("prepare", help="Download and extract the Servo release, then apply the patches.")
     build_command = commands.add_parser("build", help="Prepare Servo and compile the frame worker.")
     build_command.add_argument("--jobs", type=int, default=4)
-    build_command.add_argument("--profile", choices=("dev", "release", "production-stripped"), default="dev")
+    build_command.add_argument(
+        "--profile",
+        choices=("dev", "release", "production-stripped", "production-compact", "production-smallest"),
+        default="dev",
+    )
     build_command.add_argument("--cargo-offline", action="store_true")
     build_command.add_argument("--media-gstreamer", action="store_true")
     args = parser.parse_args()

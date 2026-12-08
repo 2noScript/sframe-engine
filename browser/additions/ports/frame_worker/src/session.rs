@@ -70,6 +70,7 @@ impl CaptureSession {
         let preferences = Preferences {
             dom_webgl2_enabled: true,
             media_glvideo_enabled: false,
+            screenshot_render_on_demand: true,
             ..Preferences::default()
         };
         let servo = ServoBuilder::default()

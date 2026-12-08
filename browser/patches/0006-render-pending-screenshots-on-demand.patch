@@ -1,0 +1,59 @@
+diff --git a/components/config/prefs.rs b/components/config/prefs.rs
+index 012a04b..372e16b 100644
+--- a/components/config/prefs.rs
++++ b/components/config/prefs.rs
+@@ -111,6 +111,8 @@ pub struct Preferences {
+     /// If this value is less than or equal to zero, then caret blink is disabled.
+     pub editing_caret_blink_time: i64,
+     pub css_animations_testing_enabled: bool,
++    /// Render pending screenshot updates without waiting for the interactive frame timer.
++    pub screenshot_render_on_demand: bool,
+     /// Start the devtools server at startup
+     pub devtools_server_enabled: bool,
+     /// The address:port the devtools server listens to, default to 127.0.0.1:7000.
+@@ -431,6 +433,7 @@ impl Preferences {
+     const fn const_default() -> Self {
+         Self {
+             css_animations_testing_enabled: false,
++            screenshot_render_on_demand: false,
+             editing_caret_blink_time: 600,
+             devtools_server_enabled: false,
+             devtools_server_listen_address: String::new(),
+diff --git a/components/script/dom/window/window.rs b/components/script/dom/window/window.rs
+index d2a897e..d511b54 100644
+--- a/components/script/dom/window/window.rs
++++ b/components/script/dom/window/window.rs
+@@ -2894,6 +2894,10 @@ impl Window {
+         )
+     }
+ 
++    pub(crate) fn has_pending_screenshot_readiness_request(&self) -> bool {
++        self.has_pending_screenshot_readiness_request.get()
++    }
++
+     pub(crate) fn request_screenshot_readiness(&self, cx: &mut JSContext) {
+         self.has_pending_screenshot_readiness_request.set(true);
+         self.maybe_resolve_pending_screenshot_readiness_requests(cx);
+diff --git a/components/script/event_loop/script_thread.rs b/components/script/event_loop/script_thread.rs
+index 0519cea..870ca56 100644
+--- a/components/script/event_loop/script_thread.rs
++++ b/components/script/event_loop/script_thread.rs
+@@ -1458,8 +1458,16 @@ impl ScriptThread {
+                 .perform_a_dom_garbage_collection_checkpoint();
+         }
+ 
+-        let built_any_display_lists =
+-            self.needs_rendering_update.load(Ordering::Relaxed) && self.update_the_rendering(cx);
++        // A headless capture waiting for a dirty document can submit the updated display
++        // list now. Screenshot readiness still checks fonts, images and paint epochs.
++        let screenshot_needs_rendering_update = pref!(screenshot_render_on_demand) &&
++            self.documents.borrow().iter().any(|(_, document)| {
++                document.window().has_pending_screenshot_readiness_request() &&
++                    document.needs_rendering_update(cx.no_gc())
++            });
++        let built_any_display_lists = (self.needs_rendering_update.load(Ordering::Relaxed) ||
++            screenshot_needs_rendering_update) &&
++            self.update_the_rendering(cx);
+ 
+         self.maybe_fulfill_font_ready_promises(cx);
+         self.maybe_resolve_pending_screenshot_readiness_requests(cx);

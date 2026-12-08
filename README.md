@@ -14,7 +14,7 @@ flowchart LR
     Source -->|Cargo build| Worker["servo-frame-worker"]
 ```
 
-The download and prepared source stay local. [Servo v0.8.0](https://github.com/servo/servo/releases/tag/v0.8.0)
+The download and prepared source stay local. Preparation skips ServoShell and its application icons, the standalone C API, upstream test suites and CI files. [Servo v0.8.0](https://github.com/servo/servo/releases/tag/v0.8.0) · [Patch development](AGENTS.md#develop-an-upstream-patch)
 
 ### Capture frames
 
@@ -26,7 +26,7 @@ flowchart LR
     Capture --> Output["Write frame-*.rgba"]
 ```
 
-The caller handles audio mixing and video encoding.
+The worker submits pending layout and canvas updates on demand and paints a ready capture without waiting for the animation refresh timer. Servo still waits for the requested frame, fonts and images before reading pixels. The caller handles audio mixing and video encoding.
 
 ## Build and test
 
@@ -40,7 +40,9 @@ uv run --locked browser/tests/smoke.py
 
 The binary is at `.build/target/debug/servo-frame-worker`. Use `prepare` in place of `build` to fetch and patch Servo only. HTML media requires GStreamer and the `--media-gstreamer` build option.
 
-Verified on macOS Apple Silicon. The Three.js smoke test checks seek and frame equality across workers. Servo v0.8.0 can report a WebGL panic during shutdown. [Servo issue #49771](https://github.com/servo/servo/issues/49771)
+Use `uv run --locked browser/scripts/build.py build --profile production-compact` for a stripped worker optimized for frame capture. Use `--profile production-smallest` to prioritize executable size. It applies size optimization to the rendering crates and trims unused extensions from the bundled SQLite library. On macOS Apple Silicon, the smallest build measured about 60 MiB. Pass the executable at `.build/target/<profile>/servo-frame-worker` to the smoke test with `--worker`.
+
+Verified on macOS Apple Silicon. The Three.js smoke test checks seeking, frame equality across workers and worker shutdown. The Servo v0.8.0 build includes the upstream WebGL cleanup fix. [Servo WebGL fix](https://github.com/servo/servo/pull/50048)
 
 ## License
 

@@ -1,0 +1,16 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 30c9141..96cb9d6 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -461,6 +461,11 @@ opt-level = "s"
+ [profile.production-compact.package.servo-webgl]
+ opt-level = "s"
+ 
++# Optimize all Rust crates for size, including the frame-rendering path.
++[profile.production-smallest]
++inherits = "production-stripped"
++opt-level = "z"
++
+ [profile.profiling]
+ inherits = "release"
+ debug-assertions = false

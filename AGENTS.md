@@ -27,6 +27,22 @@ Instructions for coding agents working in SFrames Engine, either as a standalone
 - Treat checksum, patch and render failures as errors with enough context to diagnose them. Fix the cause before changing test thresholds.
 - Keep the worker focused on rendering HTML, CSS and JavaScript to RGBA at a requested time. Keep composition timing deterministic across seeks and worker counts.
 
+### Develop an upstream patch
+
+Run `prepare`, then edit the affected Servo files in `browser/servo-v0.8.0/`. Export the working-tree diff against the prepared index and give the new patch the next number.
+
+```sh
+source_dir=browser/servo-v0.8.0
+patch_file="$PWD/browser/patches/0005-example.patch"
+git -C "$source_dir" diff --binary > "$patch_file"
+test -s "$patch_file"
+git -C "$source_dir" apply --reverse --check "$patch_file"
+git -C "$source_dir" apply --reverse "$patch_file"
+uv run --locked browser/scripts/build.py prepare
+```
+
+Reversing the saved diff restores the prepared tree so the next run can regenerate it and apply the new patch in order.
+
 ## Build and test
 
 From the SFrames Engine root, prepare, build, and test with uv.
