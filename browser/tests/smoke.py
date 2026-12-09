@@ -181,7 +181,7 @@ def main():
     try:
         check(args.worker.resolve(), prepare_fixture(), args.reference)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        parser.exit(1, f"sframes-engine smoke test: {error}\n")
+        parser.exit(1, f"sframe-engine smoke test: {error}\n")
 
 
 if __name__ == "__main__":

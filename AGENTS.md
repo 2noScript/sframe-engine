@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for coding agents working in SFrames Engine, either as a standalone repository or as a ScriptFrame submodule.
+Instructions for coding agents working in SFrame Engine, either as a standalone repository or as a SFrame submodule.
 
 ## Before changing code
 
@@ -45,7 +45,7 @@ Reversing the saved diff restores the prepared tree so the next run can regenera
 
 ## Build and test
 
-From the SFrames Engine root, prepare, build, and test with uv.
+From the SFrame Engine root, prepare, build, and test with uv.
 
 ```sh
 uv run --locked browser/scripts/build.py prepare
@@ -55,4 +55,4 @@ uv run --locked browser/tests/smoke.py
 
 For build changes, verify a clean source preparation from the release archive. For rendering changes, run the smoke test and add a regression case when existing coverage would miss the failure. Keep fixtures and test commands usable from a standalone clone.
 
-When updating ScriptFrame's submodule pointer, use a commit that collaborators can fetch from the SFrames Engine remote.
+When updating SFrame's submodule pointer, use a commit that collaborators can fetch from the SFrame Engine remote.

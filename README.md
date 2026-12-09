@@ -1,6 +1,6 @@
-# SFrames Engine
+# SFrame Engine
 
-SFrames Engine is a headless Servo frame worker. It loads an HTML, CSS and JavaScript composition once and captures RGBA frames at requested timestamps. It supports Canvas and WebGL 2 for Three.js scenes.
+SFrame Engine is a headless Servo frame worker. It loads an HTML, CSS and JavaScript composition once and captures RGBA frames at requested timestamps. It supports Canvas and WebGL 2 for Three.js scenes.
 
 ## Architecture
 

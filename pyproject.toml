@@ -1,7 +1,7 @@
 [project]
-name = "sframes-engine"
+name = "sframe-engine"
 version = "0.1.0"
-description = "Build tooling for the SFrames Engine Servo frame worker"
+description = "Build tooling for the SFrame Engine Servo frame worker"
 requires-python = ">=3.12"
 dependencies = []
 
